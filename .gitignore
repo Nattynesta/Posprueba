@@ -1,0 +1,7 @@
+.abarrotes-pdv/
+*.db
+*.tar.gz
+*.exe
+*.dSYM
+*.swp
+.DS_Store

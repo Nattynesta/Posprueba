@@ -1,0 +1,93 @@
+{{define "content"}}
+<div class="flex-between mb-1">
+  <h2>Configuración / Backup / Offline</h2>
+  <span class="text-muted">Solo admin</span>
+</div>
+
+<div class="grid grid-3">
+  <div class="card">
+    <h2><i class="fas fa-sliders-h"></i> Estado actual</h2>
+    <div id="cfg-status" class="text-muted">Cargando...</div>
+    <button class="btn btn-outline btn-sm mt-1" onclick="loadStatus()"><i class="fas fa-sync"></i> Refrescar</button>
+  </div>
+
+  <div class="card">
+    <h2><i class="fas fa-cog"></i> Configuración</h2>
+    <form id="cfg-form" class="grid" onsubmit="saveConfig(event)">
+      <div>
+        <label>Backup recurrente (cron)</label>
+        <input id="cfg-recurrence" type="text" placeholder="0 3 * * *" />
+      </div>
+      <div>
+        <label>Retención (días)</label>
+        <input id="cfg-retention" type="number" min="1" max="90" />
+      </div>
+      <div>
+        <label>Remote URL (sync)</label>
+        <input id="cfg-remote" type="text" placeholder="sftp://host/ruta" />
+      </div>
+      <div class="flex">
+        <button type="submit" class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2><i class="fas fa-bolt"></i> Acciones</h2>
+    <div class="flex" style="flex-wrap:wrap;gap:.5rem;">
+      <button class="btn btn-success" onclick="runBackup()"><i class="fas fa-download"></i> Backup ahora</button>
+      <button class="btn btn-primary" onclick="runSync()"><i class="fas fa-cloud-upload-alt"></i> Sync ahora</button>
+      <button class="btn btn-warning" onclick="drainOffline()"><i class="fas fa-stream"></i> Vaciar cola offline</button>
+      <button class="btn btn-outline" onclick="exportFull()"><i class="fas fa-file-archive"></i> Exportar full</button>
+    </div>
+    <p class="text-muted mt-1">Los backups se guardan en <code>~/.abarrotes-pdv/backups</code>. La exportación full descarga un <code>tar.gz</code> config+datos.</p>
+  </div>
+</div>
+
+<div class="card">
+  <h2><i class="fas fa-terminal"></i> Integración terminal</h2>
+  <p class="text-muted">Podés ejecutar estas operaciones desde tu terminal ligera con <code>curl</code>. Tokens CSRF requeridos para mutación.</p>
+  <pre class="text-muted">
+# Estado
+curl -sS http://127.0.0.1:8080/api/admin/status
+# Backup now
+curl -sS -X POST http://127.0.0.1:8080/api/admin/backup/run
+# Sync now
+curl -sS -X POST http://127.0.0.1:8080/api/admin/sync/run
+# Drain offline queue
+curl -sS -X POST http://127.0.0.1:8080/api/admin/offline/drain
+# Export full
+curl -sS http://127.0.0.1:8080/api/admin/export/full -o pdv-export-full.tar.gz
+  </pre>
+</div>
+
+<script>
+function loadStatus(){
+  fetch('/api/admin/status').then(r=>r.json()).then(d=>{
+    document.getElementById('cfg-status').innerHTML = '<pre>' + JSON.stringify(d,null,2) + '</pre>';
+  });
+}
+function loadConfig(){
+  fetch('/api/admin/backup/config').then(r=>r.json()).then(d=>{
+    document.getElementById('cfg-recurrence').value = d.recurrence || '';
+    document.getElementById('cfg-retention').value = d.retention || 7;
+    document.getElementById('cfg-remote').value = d.remote_url || '';
+  });
+}
+function saveConfig(e){
+  e.preventDefault();
+  const body = {
+    recurrence: document.getElementById('cfg-recurrence').value,
+    retention: parseInt(document.getElementById('cfg-retention').value||'7',10),
+    remote_url: document.getElementById('cfg-remote').value
+  };
+  fetch('/api/admin/backup/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  .then(r=>r.json()).then(d=>{ alert(d.ok||'guardado'); });
+}
+function runBackup(){ fetch('/api/admin/backup/run',{method:'POST'}).then(r=>r.json()).then(d=>alert(JSON.stringify(d))); }
+function runSync(){ fetch('/api/admin/sync/run',{method:'POST'}).then(r=>r.json()).then(d=>alert(JSON.stringify(d))); }
+function drainOffline(){ fetch('/api/admin/offline/drain',{method:'POST'}).then(r=>r.json()).then(d=>alert(JSON.stringify(d))); }
+function exportFull(){ window.open('/api/admin/export/full','_blank'); }
+loadStatus(); loadConfig();
+</script>
+{{end}}
